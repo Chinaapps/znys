@@ -26,6 +26,15 @@
   font-display: swap;
 }
 
+/* 角色名字专用字体（Default_SC 85W Heavy） */
+@font-face {
+  font-family: "Genshin Name";
+  src: url("./resources/fonts/zh-cn-name.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
 html, body {
@@ -130,7 +139,8 @@ html, body {
 
 .party-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 .party-name {
-  font-size: 13px; font-weight: 600; letter-spacing: .5px;
+  font-family: "Genshin Name", var(--font);
+  font-size: 13px; font-weight: 400; letter-spacing: .5px;
   color: rgba(255, 248, 232, .92);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   text-shadow: 0 1px 3px rgba(0, 0, 0, .5);
