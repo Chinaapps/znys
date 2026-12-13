@@ -640,11 +640,11 @@ img, a, canvas, .boot-slide, .quick-link {
    ========================================================================== */
 @media (max-width: 760px) {
   .party { top: 14%; left: 10px; gap: 8px; }
-  .party-card { width: 118px; padding: 5px 12px 5px 5px; }
-  .party-card.is-active { width: 128px; }
+  .party-card { width: 132px; padding: 5px 10px 5px 5px; }
+  .party-card.is-active { width: 140px; }
   .party-avatar { width: 38px; height: 38px; }
   .avatar-initial { font-size: 18px; }
-  .party-name { font-size: 11.5px; }
+  .party-name { font-size: 11.5px; letter-spacing: 0; }
 
   .joystick { width: 124px; height: 124px; left: 16px; bottom: 22px; }
   .joy-knob { width: 50px; height: 50px; margin: -25px 0 0 -25px; }
@@ -742,11 +742,22 @@ img, a, canvas, .boot-slide, .quick-link {
     rgba(255,255,255,.95) 0%, rgba(196,140,255,.85) 18%,
     rgba(140,80,255,.55) 38%, rgba(90,40,180,.18) 62%, rgba(0,0,0,0) 78%);
 }
+.react-burst.swirl {
+  background: radial-gradient(circle at 50% 50%,
+    rgba(255,255,255,.95) 0%, rgba(150,240,220,.85) 18%,
+    rgba(80,215,190,.55) 40%, rgba(30,130,120,.18) 64%, rgba(0,0,0,0) 80%);
+  text-shadow: 0 0 18px rgba(255, 255, 255, .95), 0 0 42px rgba(120, 235, 205, .95);
+}
 .react-burst.freeze {
   background: radial-gradient(circle at 50% 50%,
     rgba(255,255,255,.95) 0%, rgba(175,235,255,.85) 18%,
     rgba(110,200,255,.55) 38%, rgba(40,120,190,.2) 62%, rgba(0,0,0,0) 78%);
   text-shadow: 0 0 18px rgba(255, 255, 255, .95), 0 0 40px rgba(120, 210, 255, .95);
+}
+
+.floater.swirl {
+  font-size: 30px; color: #d6fff4;
+  text-shadow: 0 0 10px rgba(130, 240, 215, .95), 0 0 22px rgba(60, 200, 175, .8), 0 2px 6px rgba(0, 0, 0, .7);
 }
 
 .floater.freeze {
@@ -769,4 +780,5 @@ img, a, canvas, .boot-slide, .quick-link {
 
 .react-flash { position: absolute; inset: 0; pointer-events: none; }
 .react-flash.superconduct { background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.95) 0%, rgba(190,140,255,.7) 45%, rgba(120,70,200,.15) 75%, rgba(0,0,0,0) 100%); }
+.react-flash.swirl { background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.95) 0%, rgba(150,240,220,.72) 45%, rgba(40,170,150,.16) 75%, rgba(0,0,0,0) 100%); }
 .react-flash.freeze { background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.95) 0%, rgba(170,235,255,.7) 45%, rgba(80,170,230,.16) 75%, rgba(0,0,0,0) 100%); }

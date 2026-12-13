@@ -1,7 +1,7 @@
 /* ==========================================================================
    提瓦特 · 3D 探索框架  |  script.js
    依赖：three r158 + MMDLoader（本地 vendor，ES Module）
-   角色：冰之女皇 Anastasya / 雷泽（PMX 模型），敌人：verity（Q 弹怪）
+   角色：安娜斯塔夏（冰之女皇 Anastasya）/ 雷泽 / 砂糖（PMX 模型），敌人：verity（Q 弹怪）
    结构：配置 → 舞台 → 世界 → 角色 → 敌人 → 特效 → 输入 → 战斗 → 主循环
    ========================================================================== */
 import * as THREE from 'three';
@@ -43,11 +43,13 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
   };
 
   const PARTY = [
-    { id: 0, name: '冰之女皇', element: 'cryo', maxHp: 1320, model: 'anastasya', modelHeight: 1.82 },
+    { id: 0, name: '安娜斯塔夏', element: 'cryo', maxHp: 1320, model: 'anastasya', modelHeight: 1.82 },
     { id: 1, name: '雷泽', element: 'electro', maxHp: 1180, model: 'razor', modelHeight: 1.76 },
+    { id: 2, name: '砂糖', element: 'anemo', maxHp: 1080, model: 'sucrose', modelHeight: 1.58 },
   ];
 
   const SPAWN = { x: 0, z: 5.5 };
+  const ENEMY_HP = 1600;             // 怪物血量：能扛住一次冰附魔，扩散才有得看
 
   /* =========================================================
      0.5 音效
@@ -1024,7 +1026,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 
   function accentColor() { return ELEMENTS[PARTY[state.active].element]; }
 
-  /* ---------- MMD 模型（PMX 本地加载：冰之女皇 / 雷泽 / verity） ---------- */
+  /* ---------- MMD 模型（PMX 本地加载：安娜斯塔夏 / 雷泽 / 砂糖 / verity） ---------- */
   // PMX 模型本地正面朝 +Z，与游戏 heading=0（+Z）同向，无需额外旋转
   const MMD_YAW_FIX = 0;
   // 笑脸怪的 PMX 正脸在 -Z，与 en.rotation 的 +Z 朝向相反，补 180°
@@ -1034,11 +1036,12 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
   const MMD_PATHS = {
     anastasya: './resources/models/anastasya/anastasya.pmx',
     razor: './resources/models/razor/razor.pmx',
+    sucrose: './resources/models/sucrose/sucrose.pmx',
     verity: './resources/models/verity/verity.pmx',
   };
   const mmdPlayers = [];
   let mmdVerity = null;
-  const mmdDone = { n: 0, total: 3, failed: 0 };
+  const mmdDone = { n: 0, total: PARTY.length + 1, failed: 0 };
 
   function loadMmd(url, tag) {
     return new Promise((resolve) => {
@@ -1086,6 +1089,36 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
       });
     }
     return { holder, inner, mesh, bones };
+  }
+
+  /* 砂糖的 PMX 没有附带贴图文件，按材质名逐个上色，保持低多边形卡通感 */
+  const SUCROSE_TINT = {
+    '面1': 0xf0c9ab, '面2': 0xe8bda0, '肌': 0xf0c9ab, '耳': 0xeec7a9,
+    '眉': 0x8b7f6d, '目': 0xd08a1e, '白目': 0xffffff, '睫': 0xdcc9b0,
+    '二重': 0xe6c3a8, '星目': 0xffd75e, '齿': 0xffffff, '口舌': 0xb45a63,
+    '发': 0x6fd2ae, '头饰': 0xdff4ec, '帽': 0x63c9ad,
+    '眼镜': 0x9c4a31, '服': 0xdceafc, '裙': 0x131d3a, '披风': 0xa9cdf3,
+    '神之眼': 0x2fae9c, '神之眼_AL': 0x8ce8d8,
+  };
+  function tintSucrose(mesh) {
+    mesh.traverse((m) => {
+      if (!m.isMesh) return;
+      const mats = Array.isArray(m.material) ? m.material : [m.material];
+      mats.forEach((mt) => {
+        if (!mt) return;
+        const hex = SUCROSE_TINT[mt.name];
+        mt.map = null;
+        mt.alphaMap = null;
+        if (mt.emissiveMap) mt.emissiveMap = null;
+        mt.color = new THREE.Color(hex === undefined ? 0xe8eef2 : hex);
+        mt.transparent = false;
+        mt.opacity = 1;
+        mt.roughness = 0.82;
+        mt.metalness = 0.02;
+        if (mt.emissive) mt.emissive.setRGB(0.05, 0.05, 0.05);
+        mt.needsUpdate = true;
+      });
+    });
   }
 
   function applyMmdForActive() {
@@ -1231,13 +1264,14 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     mmdPlayers.forEach((a, i) => { if (a) a.holder.visible = state.started ? i === state.active : false; });
     applyMmdForActive();
     finishBoot();
-    if (mmdDone.failed === 0) toast('角色模型载入完成 · 冰之女皇 / 雷泽', 2200);
+    if (mmdDone.failed === 0) toast('角色模型载入完成 · 安娜斯塔夏 / 雷泽 / 砂糖', 2200);
   }
 
   (async function loadModels() {
     for (let i = 0; i < PARTY.length; i++) {
       const mesh = await loadMmd(MMD_PATHS[PARTY[i].model], PARTY[i].name);
       mmdDone.n++;
+      if (mesh && PARTY[i].model === 'sucrose') tintSucrose(mesh);
       const prepared = mesh ? prepareMmd(mesh, PARTY[i].modelHeight) : null;
       mmdPlayers[i] = prepared;
       if (prepared) applyMmdForActive();
@@ -1358,7 +1392,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 
     g.userData = {
       body, mat, leaf,
-      hp: 240, maxHp: 240, alive: true, respawn: 0,
+      hp: ENEMY_HP, maxHp: ENEMY_HP, alive: true, respawn: 0,
       home: new THREE.Vector3(),
       bobPhase: Math.random() * 6.28,
       flash: 0,
@@ -1494,14 +1528,14 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     const mesh = new THREE.Mesh(
       new THREE.CylinderGeometry(1.05, 1.05, 4.6, 24, 1, true),
       new THREE.MeshBasicMaterial({
-        color: colorHex, transparent: true, opacity: 0.26,
+        color: colorHex, transparent: true, opacity: 0.18,
         side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false,
       })
     );
     mesh.position.copy(pos);
     mesh.position.y += 2.3;
     scene.add(mesh);
-    effects.push({ type: 'pillar', mesh, t: 0, dur: 0.85, op: 0.26 });
+    effects.push({ type: 'pillar', mesh, t: 0, dur: 0.85, op: 0.18 });
   }
 
   function spawnOrb(pos, colorHex, maxR) {
@@ -1517,6 +1551,59 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     effects.push({ type: 'orb', mesh, t: 0, dur: 0.7, maxR: maxR || 3 });
   }
 
+  /* 苍星圣冕：冰冠从天而降（慈爱形态大招） */
+  function spawnStarCrown(pos, colorHex) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: colorHex, transparent: true, opacity: 0.78,
+      depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+    });
+    const g = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.12, 8, 40), mat);
+    ring.rotation.x = Math.PI / 2;
+    g.add(ring);
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.08, 8, 44), mat);
+    ring2.rotation.x = Math.PI / 2;
+    ring2.position.y = 0.34;
+    g.add(ring2);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.2, i % 2 ? 0.8 : 1.3, 6), mat);
+      spike.position.set(Math.cos(a) * 1.55, i % 2 ? 0.55 : 0.85, Math.sin(a) * 1.55);
+      g.add(spike);
+    }
+    g.position.copy(pos);
+    g.position.y = pos.y + 9;
+    scene.add(g);
+    g.userData.mat = mat;
+    effects.push({ type: 'crown', mesh: g, t: 0, dur: 1.7, op: 0.78, fromY: pos.y + 10, toY: pos.y + 2.75 });
+  }
+
+  /* 圣佑之枪：向正前方射出的冰枪（荣耀形态大招） */
+  function spawnHolySpear(pos, dir, colorHex) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: colorHex, transparent: true, opacity: 0.92,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const g = new THREE.Group();
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 5.6, 10), mat);
+    shaft.rotation.x = Math.PI / 2;
+    g.add(shaft);
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.52, 1.9, 8), mat);
+    head.rotation.x = Math.PI / 2;
+    head.position.z = 3.5;
+    g.add(head);
+    const wing = new THREE.Mesh(new THREE.ConeGeometry(1.1, 0.55, 3), mat);
+    wing.rotation.x = -Math.PI / 2;
+    wing.position.z = 2.3;
+    g.add(wing);
+    g.position.copy(pos);
+    g.position.y += 1.35;
+    g.lookAt(g.position.clone().add(dir));
+    scene.add(g);
+    g.userData.mat = mat;
+    effects.push({ type: 'spear', mesh: g, t: 0, dur: 1.15, op: 0.95, dir: dir.clone().normalize(), speed: 20 });
+  }
+
   function updateEffects(dt) {
     for (let i = effects.length - 1; i >= 0; i--) {
       const e = effects[i];
@@ -1524,8 +1611,13 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
       const k = e.t / e.dur;
       if (k >= 1) {
         scene.remove(e.mesh);
-        e.mesh.geometry.dispose();
-        e.mesh.material.dispose();
+        if (e.mesh.isGroup) {
+          e.mesh.traverse((o) => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
+          if (e.mesh.userData.mat) e.mesh.userData.mat.dispose();
+        } else {
+          e.mesh.geometry.dispose();
+          e.mesh.material.dispose();
+        }
         effects.splice(i, 1);
         continue;
       }
@@ -1536,12 +1628,28 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
         e.mesh.material.opacity = e.op * (1 - k);
       } else if (e.type === 'pillar') {
         e.mesh.scale.set(1 - k * 0.45, 1 + k * 0.35, 1 - k * 0.45);
-        e.mesh.material.opacity = (e.op || 0.26) * (1 - k);
+        e.mesh.material.opacity = (e.op || 0.18) * (1 - k);
         e.mesh.rotation.y += dt * 2.2;
       } else if (e.type === 'orb') {
         const s = 0.3 + ease * e.maxR;
         e.mesh.scale.setScalar(s);
         e.mesh.material.opacity = 0.55 * (1 - k);
+      } else if (e.type === 'crown') {
+        const fall = Math.min(1, k / 0.55);
+        e.mesh.position.y = e.fromY + (e.toY - e.fromY) * (1 - Math.pow(1 - fall, 3));
+        e.mesh.rotation.y += dt * 2.0;
+        const sc = 1 + k * 0.22;
+        e.mesh.scale.set(sc, sc, sc);
+        e.mesh.userData.mat.opacity = e.op * (k < 0.82 ? 1 : Math.max(0, (1 - k) / 0.18));
+      } else if (e.type === 'spear') {
+        e.mesh.position.addScaledVector(e.dir, e.speed * dt);
+        e.mesh.rotation.z += dt * 7;
+        e.mesh.userData.mat.opacity = e.op * Math.pow(1 - k, 0.8);
+      } else if (e.type === 'slash') {
+        e.mesh.position.addScaledVector(e.dir, e.speed * dt);
+        e.mesh.rotation.z += e.spin * dt;
+        e.mesh.scale.setScalar(1 + k * 0.75);
+        e.mesh.material.opacity = e.op * (1 - k);
       }
     }
   }
@@ -1781,6 +1889,9 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
   // 元素附着 / 超导
   const AURA_TIME = 5.5;             // 附着残留 5.5 秒
   const SUPERCONDUCT_DMG = 80000;    // 冰 + 雷 → 超导 80000 伤害
+  const SWIRL_DMG = 500000;          // 附着元素 + 风 → 扩散 单次 50 万（含周围溅射）
+  const SWIRL_RADIUS = 9;            // 扩散波及半径
+  let lastReactToastAt = 0;          // 反应提示时间戳，避免被战技提示覆盖
   const AURA_EMISSIVE = {
     cryo: new THREE.Color(0x2c6bff),
     electro: new THREE.Color(0x8b46ff),
@@ -1848,6 +1959,16 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 
   function applyAura(en, element) {
     const u = en.userData;
+    // 风元素：身上已有冰/雷附着 → 扩散（风本身不留附着）
+    if (element === 'anemo') {
+      const prev = u.aura;
+      if (!prev) return null;
+      u.aura = null;
+      u.auraT = 0;
+      if (u.auraIcon) u.auraIcon.visible = false;
+      if (u.auraShell) u.auraShell.visible = false;
+      return 'swirl:' + prev;
+    }
     if (!u.aura) {
       u.aura = element;
       u.auraT = AURA_TIME;
@@ -1888,6 +2009,54 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     playReactionFx('superconduct', en.position.clone());
     state.shake = Math.max(state.shake, 1.3);
     toast('超导！冰 × 雷', 1500);
+  }
+
+  /* ---------- 扩散：风 × 冰/雷，主目标 50 万并溅射周围 ---------- */
+  function swirlBurst(en, auraKind) {
+    const kind = auraKind || 'cryo';
+    const col = ELEMENTS[kind].color;
+    const wind = ELEMENTS.anemo.color;
+    const origin = en.position.clone();
+
+    hitEnemy(en, SWIRL_DMG, 'swirl');
+    damageNumber(origin.clone().add(new THREE.Vector3(0, 2.45, 0)), '扩散', 'swirl');
+
+    // 风场：三圈错位风环 + 上下卷起的气流粒子
+    spawnRing(origin, wind, 9.2, 0.95);
+    spawnRing(origin, col, 6.4, 0.75, 0.72);
+    spawnRing(origin, wind, 3.4, 0.5, 0.85);
+    const c1 = origin.clone().add(new THREE.Vector3(0, 1.1, 0));
+    spawnParticles(c1, wind, 64, 8.4, { up: 1.5, grav: 0.5, drag: 1.2, life: 1.15 });
+    spawnParticles(c1, col, 42, 6.6, { up: 1.1, grav: 0.8, drag: 1.5, life: 1.0 });
+    spawnParticles(c1, 0xffffff, 24, 5.2, { up: 1.9, grav: 0.4, drag: 1.0, life: 0.85 });
+
+    // 附近怪物一起吃到扩散（同样 50 万，并带一点附着扩散）
+    let splash = 0;
+    enemies.forEach((o) => {
+      if (o === en || !o.userData.alive) return;
+      if (o.position.distanceTo(origin) > SWIRL_RADIUS) return;
+      hitEnemy(o, SWIRL_DMG, 'swirl');
+      damageNumber(o.position.clone().add(new THREE.Vector3(0, 2.45, 0)), '扩散', 'swirl');
+      const oo = o.userData;
+      if (oo.alive) {
+        oo.aura = kind;
+        oo.auraT = AURA_TIME;
+        oo.auraEnd = performance.now() + AURA_TIME * 1000;
+        if (oo.auraIcon) {
+          oo.auraIcon.material.map = AURA_TEX[kind];
+          oo.auraIcon.material.needsUpdate = true;
+          oo.auraIcon.visible = true;
+        }
+      }
+      const push = new THREE.Vector3().subVectors(o.position, origin).setY(0).normalize().multiplyScalar(0.7);
+      o.position.add(push);
+      splash++;
+    });
+
+    playReactionFx('swirl', origin);
+    lastReactToastAt = performance.now();
+    state.shake = Math.max(state.shake, 1.4);
+    toast('扩散！' + ELEMENTS[kind].name + ' × 风 · 50 万' + (splash ? `（波及 ${splash} 只）` : ''), 1900);
   }
 
   /* ---------- 冻结（水中 + 冰）与反应全屏爆闪 ---------- */
@@ -1931,7 +2100,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
   function playReactionFx(kind, worldPos) {
     const el = document.createElement('div');
     el.className = 'react-burst ' + kind;
-    el.textContent = kind === 'freeze' ? '冻结' : '超导';
+    el.textContent = kind === 'freeze' ? '冻结' : (kind === 'swirl' ? '扩散' : '超导');
     reactFxEl.appendChild(el);
 
     camera.updateMatrixWorld(true);
@@ -2002,6 +2171,8 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
       if (reacted === 'superconduct') {
         hitEnemy(en, SUPERCONDUCT_DMG, 'super');
         superconductFx(en);
+      } else if (reacted && reacted.indexOf('swirl:') === 0) {
+        swirlBurst(en, reacted.slice(6));
       } else {
         hitEnemy(en, crit ? Math.round(dmg * 1.7) : dmg, crit ? 'crit' : kind);
       }
@@ -2020,15 +2191,15 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     u.hp -= dmg;
     u.flash = 1;
     damageNumber(en.position.clone().add(new THREE.Vector3(0, 0.9, 0)), String(dmg), kind);
-    const hitColor = kind === 'super' ? 0xb98cff : (kind === 'freeze' ? 0xd6f1ff : accentColor().color);
+    const hitColor = kind === 'swirl' ? 0x9ff0d0 : (kind === 'super' ? 0xb98cff : (kind === 'freeze' ? 0xd6f1ff : accentColor().color));
     spawnParticles(en.position.clone().add(new THREE.Vector3(0, 0.7, 0)),
-      hitColor, kind === 'super' || kind === 'freeze' ? 26 : 10, 2.6);
+      hitColor, kind === 'super' || kind === 'freeze' || kind === 'swirl' ? 26 : 10, 2.6);
 
     if (u.hp <= 0) {
       u.alive = false;
       u.respawn = 6;
       // 元素反应击杀时先留 0.9s，让全屏特效收缩到怪身上后再消失
-      u.deathDelay = (kind === 'freeze' || kind === 'super') ? 0.9 : 0;
+      u.deathDelay = (kind === 'freeze' || kind === 'super' || kind === 'swirl') ? 0.9 : 0;
       if (!u.deathDelay) en.visible = false;
       u.aura = null;
       u.auraT = 0;
@@ -2073,7 +2244,8 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 
     const hits = damageEnemies(c, 5.6, false, 200, '', PARTY[state.active].element);
     if (hits === 0) spawnParticles(c.clone().add(new THREE.Vector3(0, 1, 0)), el.color, 12, 2.4);
-    toast(`元素战技 · ${el.name}`);
+    // 刚触发过元素反应时保留反应提示，不覆盖成普通战技提示
+    if (performance.now() - lastReactToastAt > 400) toast(`元素战技 · ${el.name}`);
   }
 
   function useBurst() {
@@ -2083,8 +2255,11 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
       return;
     }
     const el = accentColor();
+    const burstKey = PARTY[state.active].element;
     state.energy = 0;
     state.shake = Math.max(state.shake, 1.2);
+
+    if (burstKey === 'cryo') { burstAnastasya(); return; }
 
     const c = player.pos.clone();
     spawnOrb(c.clone().add(new THREE.Vector3(0, 1.5, 0)), el.glow, 8.5);
@@ -2096,6 +2271,46 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 
     damageEnemies(c, 9.2, false, 480, 'crit', PARTY[state.active].element);
     toast(`元素爆发 · ${el.name}`, 2000);
+  }
+
+  /* 安娜斯塔夏的大招有两种动画，按次交替：
+     ① 慈爱形态「通往新世界」—— 苍星圣冕从天而降，冰环扩散封冻周围
+     ② 荣耀形态「永夜尽头即黎明」—— 圣佑之枪五连斩，随后化枪为箭射向前方 */
+  function burstAnastasya() {
+    const mode = (state.burstAlt = ((state.burstAlt || 0) + 1) % 2);
+    const c = player.pos.clone();
+    const cryo = ELEMENTS.cryo;
+    const fwd = forwardVec();
+    state.shake = Math.max(state.shake, 1.5);
+
+    if (mode === 0) {
+      // ① 苍星圣冕
+      spawnStarCrown(c, 0xbfe9ff);
+      spawnRing(c, cryo.color, 11.5, 1.15, 0.6);
+      spawnRing(c, cryo.glow, 7.4, 0.85, 0.55);
+      spawnParticles(c.clone().add(new THREE.Vector3(0, 0.8, 0)), cryo.glow, 110, 8.5, { up: 1.4, grav: 1.4, life: 1.2 });
+      damageEnemies(c, 9.2, false, 480, 'crit', 'cryo');
+      toast('元素爆发 · 通往新世界（慈爱）', 2200);
+    } else {
+      // ② 圣佑之枪
+      for (let i = 0; i < 5; i++) {
+        const d = fwd.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), rand(-0.35, 0.35));
+        const at = player.pos.clone().addScaledVector(d, 1.6 + i * 1.05);
+        setTimeout(() => {
+          spawnRing(at, i === 4 ? 0xffffff : cryo.glow, 2.6, 0.5, 0.6);
+          spawnParticles(at.clone().add(new THREE.Vector3(0, 0.9, 0)), cryo.color, 14, 4.4, { up: 0.9, grav: 1.4, life: 0.55 });
+        }, i * 80);
+      }
+      setTimeout(() => {
+        spawnHolySpear(player.pos.clone().addScaledVector(fwd, 1.2), fwd, 0xd6f6ff);
+        spawnRing(player.pos.clone().addScaledVector(fwd, 3.2), cryo.color, 4.4, 0.6, 0.7);
+      }, 260);
+      spawnParticles(c.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xffffff, 90, 7.4, { up: 1.1, grav: 1.6, life: 1.0 });
+      // 前方长条判定：沿朝向 12 米内全部命中
+      const dmgOrigin = player.pos.clone().addScaledVector(fwd, 6);
+      damageEnemies(dmgOrigin, 7.4, false, 480, 'crit', 'cryo');
+      toast('元素爆发 · 永夜尽头即黎明（荣耀）', 2200);
+    }
   }
 
   function doJump() {
