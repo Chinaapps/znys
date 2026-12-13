@@ -1106,8 +1106,6 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
       const mats = Array.isArray(m.material) ? m.material : [m.material];
       mats.forEach((mt) => {
         if (!mt) return;
-        // 有贴图就保留原画材质，只有贴图加载失败的空材质才走兜底上色
-        if (mt.map && mt.map.image && mt.map.image.width) return;
         const hex = SUCROSE_TINT[mt.name];
         mt.map = null;
         mt.alphaMap = null;
