@@ -24,7 +24,7 @@ znys/
     └── models/
         ├── anastasya/            安娜斯塔夏 Anastasya（PMX + textures/）
         ├── razor/                雷泽（PMX + tex/）
-        ├── sucrose/              砂糖（PMX，无贴图 → 按材质名逐个上色）
+        ├── sucrose/              砂糖（PMX + tex/ 贴图；贴图缺失时按材质名兜底上色）
         └── verity/               Q 弹怪（PMX + tex/ 笑脸表情贴图）
 ```
 
