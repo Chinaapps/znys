@@ -529,6 +529,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     const r = 11 + Math.pow(rng(), 0.7) * 63;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (pondAt(x, z)) continue;      // 水坑里不长树
+    if (WATER_PONDS.some((p) => Math.hypot(x - p.x, z - p.z) < p.r * 1.3)) continue;  // 树冠也不许压到水面
     spawnTree(x, z, 0.85 + rng() * 0.95);
   }
 
@@ -537,6 +538,8 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     const r = 9 + rng() * 66;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (pondAt(x, z)) continue;
+    // 挡住池沿：石头不许压在水坑边缘和池壁上
+    if (WATER_PONDS.some((p) => Math.hypot(x - p.x, z - p.z) < p.r * 1.6)) continue;
     const rock = new THREE.Mesh(geoRock, rng() > 0.45 ? matRock : matRockDark);
     const s = 0.5 + rng() * 1.6;
     rock.scale.set(s * rand(0.8, 1.4), s * rand(0.6, 1.1), s * rand(0.8, 1.4));
@@ -735,6 +738,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2 + 0.22;
       const x = Math.cos(a) * ringR, z = Math.sin(a) * ringR;
+      if (WATER_PONDS.some((p) => Math.hypot(x - p.x, z - p.z) < p.r * 1.5)) continue;  // 石柱不插在水坑里
       const h = 2.4 + rng() * 3.4;
       const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, h, 8), matStone);
       pillar.position.set(x, groundHeight(x, z) + h / 2 - 0.2, z);
@@ -1488,16 +1492,16 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 
   function spawnPillar(pos, colorHex) {
     const mesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.6, 1.6, 6, 24, 1, true),
+      new THREE.CylinderGeometry(1.05, 1.05, 4.6, 24, 1, true),
       new THREE.MeshBasicMaterial({
-        color: colorHex, transparent: true, opacity: 0.42,
+        color: colorHex, transparent: true, opacity: 0.26,
         side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false,
       })
     );
     mesh.position.copy(pos);
-    mesh.position.y += 3;
+    mesh.position.y += 2.3;
     scene.add(mesh);
-    effects.push({ type: 'pillar', mesh, t: 0, dur: 0.9 });
+    effects.push({ type: 'pillar', mesh, t: 0, dur: 0.85, op: 0.26 });
   }
 
   function spawnOrb(pos, colorHex, maxR) {
@@ -1531,8 +1535,8 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
         e.mesh.scale.set(s, s, 1);
         e.mesh.material.opacity = e.op * (1 - k);
       } else if (e.type === 'pillar') {
-        e.mesh.scale.set(1 - k * 0.55, 1 + k * 0.8, 1 - k * 0.55);
-        e.mesh.material.opacity = 0.7 * (1 - k);
+        e.mesh.scale.set(1 - k * 0.45, 1 + k * 0.35, 1 - k * 0.45);
+        e.mesh.material.opacity = (e.op || 0.26) * (1 - k);
         e.mesh.rotation.y += dt * 2.2;
       } else if (e.type === 'orb') {
         const s = 0.3 + ease * e.maxR;
@@ -2653,6 +2657,8 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 
   function showBootSlide(i) {
     bootSlides.forEach((s, k) => s.classList.toggle('is-on', k === i));
+    // 第一张是白底 logo，左上角的进度文字要换成深色才看得见
+    if (bootEl) bootEl.classList.toggle('is-light', i === 0);
   }
   function nextBootSlide() {
     if (bootDone) return;
@@ -2724,6 +2730,25 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     camera.position.copy(camPos);
     state.lookAt.copy(player.pos).add(new THREE.Vector3(0, 1.6, 0));
     camera.lookAt(state.lookAt);
+  })();
+
+  // ---------- 内容保护：禁止复制 / 右键 / 拖拽 / 另存 ----------
+  (function protectContent() {
+    const block = (e) => { e.preventDefault(); e.stopPropagation(); return false; };
+    ['contextmenu', 'copy', 'cut', 'dragstart', 'selectstart'].forEach((t) => {
+      document.addEventListener(t, block, { capture: true });
+    });
+    document.addEventListener('keydown', (e) => {
+      const k = (e.key || '').toLowerCase();
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && ['c', 'x', 'a', 's', 'u', 'p'].includes(k)) e.preventDefault();
+      if (k === 'printscreen') e.preventDefault();
+    }, { capture: true });
+    document.addEventListener('selectionchange', () => {
+      const s = document.getSelection();
+      const tag = (document.activeElement && document.activeElement.tagName) || '';
+      if (s && s.rangeCount && !/^(INPUT|TEXTAREA)$/.test(tag)) s.removeAllRanges();
+    });
   })();
 
   window.__TEYVAT_DEBUG = { scene, world, enemies, state, mmdPlayers, mmdVerity, player, camera, renderer, THREE, occluders, cameraRay, groundHeight };

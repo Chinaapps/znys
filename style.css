@@ -44,10 +44,19 @@ html, body {
   color: #fff;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
   touch-action: none;
 }
 
 #app { position: fixed; inset: 0; overflow: hidden; }
+
+/* 内容保护：禁止选中、拖拽图片、长按菜单 */
+img, a, canvas, .boot-slide, .quick-link {
+  -webkit-user-drag: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
 #stage { position: absolute; inset: 0; }
 #stage canvas { display: block; width: 100%; height: 100%; }
 
@@ -434,6 +443,8 @@ html, body {
   user-select: none; -webkit-user-drag: none;
 }
 .boot-slide.is-on { opacity: 1; }
+/* 白底 logo 首图是一张“整图有版式”的图，任何尺寸都完整显示，不裁切防沉迷文案 */
+.boot-slide.is-logo { object-fit: contain; background: #fff; }
 
 .boot-hud {
   position: absolute; left: 50%; bottom: 3.2%;
@@ -441,8 +452,8 @@ html, body {
   width: min(64vw, 440px);
   padding: 10px 14px 9px;
   border-radius: 12px;
-  background: linear-gradient(180deg, rgba(6, 12, 16, .34), rgba(6, 12, 16, .52));
-  backdrop-filter: blur(2px);
+  background: linear-gradient(180deg, rgba(6, 12, 16, .58), rgba(6, 12, 16, .74));
+  backdrop-filter: blur(6px);
   text-align: center;
   color: #fff;
   text-shadow: 0 1px 8px rgba(0, 0, 0, .8);
@@ -466,6 +477,38 @@ html, body {
   position: absolute; left: 4%; top: 3.4%;
   font-size: 11px; letter-spacing: 3px;
   color: rgba(255, 255, 255, .5);
+}
+
+/* 白底 logo 首图：进度面板与文字整体转浅色，任何尺寸都适用 */
+.boot.is-light .boot-hud {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .74), rgba(255, 255, 255, .88));
+  color: #1c2226; text-shadow: none;
+  box-shadow: 0 6px 22px rgba(20, 26, 30, .10), inset 0 0 0 1px rgba(40, 48, 54, .06);
+}
+.boot.is-light .boot-mark,
+.boot.is-light .boot-tip,
+.boot.is-light .boot-pct { color: rgba(28, 34, 38, .62); text-shadow: 0 1px 2px rgba(255, 255, 255, .75); }
+.boot.is-light .boot-bar {
+  background: rgba(40, 48, 54, .14);
+  box-shadow: inset 0 0 0 1px rgba(40, 48, 54, .12);
+}
+.boot.is-light .boot-bar i {
+  background: linear-gradient(90deg, #6a7a84, #2c363c);
+  box-shadow: none;
+}
+
+@media (min-width: 900px) {
+  /* 桌面宽屏：启动图自带文案在底部，把真实进度缩到左上角，避免叠字和双进度条 */
+  .boot-hud {
+    left: 4%; top: 7.2%; bottom: auto;
+    transform: none; width: 232px;
+    padding: 0; border-radius: 0;
+    background: none; backdrop-filter: none;
+    text-align: left;
+  }
+  .boot-tip { font-size: 11.5px; letter-spacing: 2px; margin-bottom: 6px; opacity: .8; }
+  .boot-bar { height: 3px; }
+  .boot-pct { margin-top: 5px; font-size: 10.5px; letter-spacing: 1px; opacity: .6; }
 }
 
 @media (max-width: 760px) {
@@ -659,7 +702,7 @@ html, body {
 }
 
 /* ============ 怪物方位指示（屏幕边缘红色箭头） ============ */
-.enemy-markers { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 6; }
+.enemy-markers { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 3; }
 .enemy-mark {
   position: absolute; left: 0; top: 0;
   width: 46px; height: 46px; margin: -23px 0 0 -23px;
